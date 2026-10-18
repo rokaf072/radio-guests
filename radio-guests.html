@@ -1187,6 +1187,16 @@ function rebuild(queue, force){
     if(!unknown.some(u=>u.post.id===e.post.id)) unknown.push({...e, guess:e.date, confirmed:true, replaced:true});
     return false;
   });
+  // 확인 필요: 같은 게시물이 날짜마다 여러 장으로 나오지 않게 한 장으로 묶음 (11/9~11/14 처럼)
+  { const by = new Map(), out = [];
+    for(const u of unknown){
+      const k = u.post && u.post.id; if(!k){ out.push(u); continue; }
+      const ds = [...(u.guessAll||[]), u.guess].filter(Boolean);
+      const m = by.get(k);
+      if(!m){ const c = {...u, guessAll:[...new Set(ds)].sort()}; if(c.guessAll.length) c.guess = c.guessAll[0]; by.set(k, c); out.push(c); }
+      else { m.guessAll = [...new Set([...m.guessAll, ...ds])].sort(); if(m.guessAll.length) m.guess = m.guessAll[0]; m.confirmed = m.confirmed && u.confirmed; m.far = m.far && u.far; }
+    }
+    unknown = out; }
   // 보고 있는 날짜의 내용이 그대로면 위쪽 날짜 칸만 고치고 사진은 건드리지 않음
   if(force===false && sigOf()===lastSig) renderDays(); else render();
   if(!ocrBusy) setStatus(`업데이트 ${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}`);
@@ -1415,7 +1425,11 @@ function bodyHTML(e, k, isUnknown, opts){
   const n = e.slides.length, si = tileIdx(e), s = e.slides[si];
   const up = e.post.timestamp && !e.guestName ? tsYmd(e.post.timestamp) : '';
   let rg = '';
-  if(isUnknown) rg = e.guess ? `${e.confirmed?'예정':'찾은 날짜'} ${fmd(e.guess)}` : '날짜 없음';
+  if(isUnknown){
+    const ga = e.guessAll && e.guessAll.length>1 ? e.guessAll : null;
+    const cont = ga && ga.every((d,i)=>!i || diffDays(d, ga[i-1])===1);
+    rg = !e.guess ? '날짜 없음' : `${e.confirmed?'예정':'찾은 날짜'} ${ga ? (cont ? `${fmd(ga[0])} ~ ${fmd(ga[ga.length-1])}` : ga.map(fmd).join(', ')) : fmd(e.guess)}`;
+  }
   else if(e.range && e.range[0]!==e.range[1]) rg = `${fmd(e.range[0])} ~ ${fmd(e.range[1])}`;
   const sn = e.post._yt && e.date ? snipLines(e.post.caption, e.date) : null;
   const bdg = (e.post._kept?'<span class="pill kp" title="원본이 삭제돼서 보관해 둔 내용">보관본</span>':'') + (isUnknown && isBanchung(e)?'<span class="pill hot">방청</span>':'');
@@ -2451,7 +2465,7 @@ setInterval(()=>updateSchCnt(true), 10*60*1000);
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') updateSchCnt(true); });
 
 /* 켜 두기만 해도 자동 갱신: 10분마다 새 수집 내용 반영 + 새 버전(디자인) 올라오면 알아서 다시 열기 */
-const BUILD = '2026-10-16v';
+const BUILD = '2026-10-18a';
 const idle = () => !loading && !['vw','sr','sch'].some(id=>$(id) && $(id).classList.contains('on'))
   && !/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'');
 async function autoTick(){
