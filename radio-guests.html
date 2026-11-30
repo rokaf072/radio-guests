@@ -939,12 +939,12 @@ function programList(){
   return [...PROGRAMS, ...extra];
 }
 async function fetchMeta(p){
-  const c = metaCache[p.slug];
+  const c = metaCache[p.api||p.slug];
   if(c && Date.now()-c.at < 864e5) return c;
   const m = (await getJSON(`${API}/program-api/1.0/menu/${p.api||p.slug}`)).program;
   const v = {vodid:m.vodid, broad:m.broaddate, title:m.title, color:m.color, section:m.section,
              logo: m.circleimg ? (m.circleimg.startsWith('//') ? 'https:'+m.circleimg : m.circleimg) : '', at:Date.now()};
-  metaCache[p.slug] = v; return v;
+  metaCache[p.api||p.slug] = v; return v;
 }
 async function fetchSbs(p){
   try{
@@ -2465,7 +2465,7 @@ setInterval(()=>updateSchCnt(true), 10*60*1000);
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') updateSchCnt(true); });
 
 /* 켜 두기만 해도 자동 갱신: 10분마다 새 수집 내용 반영 + 새 버전(디자인) 올라오면 알아서 다시 열기 */
-const BUILD = '2026-11-30c';
+const BUILD = '2026-12-01a';
 const idle = () => !loading && !['vw','sr','sch'].some(id=>$(id) && $(id).classList.contains('on'))
   && !/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'');
 async function autoTick(){
