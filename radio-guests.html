@@ -965,7 +965,7 @@ function assemble(p){
     o.ch = m.section==='PF' ? '파워FM' : m.section==='LF' ? '러브FM' : '';
   }
   o.posts = (r.posts||[]).map(q=>({...q}));
-  if(o.posts[0]) o.latest = tsYmd(o.posts[0].timestamp);
+  if(o.posts.length) o.latest = tsYmd(o.posts.reduce((m,q)=>q.timestamp>m?q.timestamp:m, o.posts[0].timestamp));
   // 인스타 직접 수집분을 합침 (같은 게시물은 SBS 쪽 사진을 우선 — SBS 사진은 만료되지 않음)
   const igd = p.ig && igData[p.ig];
   if(igd && igd.posts){
@@ -2465,7 +2465,7 @@ setInterval(()=>updateSchCnt(true), 10*60*1000);
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') updateSchCnt(true); });
 
 /* 켜 두기만 해도 자동 갱신: 10분마다 새 수집 내용 반영 + 새 버전(디자인) 올라오면 알아서 다시 열기 */
-const BUILD = '2026-12-01a';
+const BUILD = '2026-12-01b';
 const idle = () => !loading && !['vw','sr','sch'].some(id=>$(id) && $(id).classList.contains('on'))
   && !/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'');
 async function autoTick(){
