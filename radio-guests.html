@@ -795,7 +795,7 @@ select{color-scheme:dark}
 /* ===== 프로그램 목록: 여기에 한 줄 추가하면 끝 (slug = programs.sbs.co.kr/radio/○○○) ===== */
 const PROGRAMS = [
   {slug:'0chulpowerfm',    name:'김영철의 파워FM',          ig:'sbs.power'},
-  {slug:'cinetown11',      name:'이엘의 씨네타운',        ig:'sbscine', api:'cinetown21'},
+  {slug:'cinetown11',      name:'이엘의 씨네타운',        ig:'sbscine', api:'cinetown2l'},
   {slug:'sbsbigmoney',     name:'박연미의 목돈연구소',      ig:'mokdo_n',        igOnly:true},
   {slug:'sbs12n',          name:'12시엔 주현영',            ig:'sbs12n'},
   {slug:'cultwoshow',      name:'두시탈출 컬투쇼',          ig:'cultwoshow'},
@@ -2465,7 +2465,7 @@ setInterval(()=>updateSchCnt(true), 10*60*1000);
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') updateSchCnt(true); });
 
 /* 켜 두기만 해도 자동 갱신: 10분마다 새 수집 내용 반영 + 새 버전(디자인) 올라오면 알아서 다시 열기 */
-const BUILD = '2026-11-30b';
+const BUILD = '2026-11-30c';
 const idle = () => !loading && !['vw','sr','sch'].some(id=>$(id) && $(id).classList.contains('on'))
   && !/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'');
 async function autoTick(){
