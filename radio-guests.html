@@ -339,9 +339,10 @@ main{max-width:1600px;margin:0 auto;padding:18px 16px 90px}
 .hid .hb b{display:block;color:var(--ink);font-size:13.5px}
 .hid .hb span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hid button{flex:none;font-weight:800;color:#fff;background:var(--acc);border:1px solid var(--acc);border-radius:10px;padding:7px 12px;cursor:pointer}
-#undoBar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:90;display:none;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:14px;background:#2a2f3f;color:#e9ecf5;border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.55);font-size:14px;font-weight:700}
-#undoBar.on{display:flex}
-#undoBar button{font-weight:900;color:#fff;background:var(--acc);border:0;border-radius:9px;padding:7px 13px;cursor:pointer}
+#undoBar{position:fixed;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:90;display:none;align-items:center;gap:16px;padding:12px 14px 12px 20px;border-radius:999px;background:linear-gradient(180deg,#323850,#232838);color:#e9ecf5;border:1px solid color-mix(in srgb,var(--acc) 55%,transparent);box-shadow:0 14px 40px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.06) inset,0 0 22px color-mix(in srgb,var(--acc) 35%,transparent);font-size:15px;font-weight:800;white-space:nowrap;max-width:calc(100vw - 24px)}
+#undoBar.on{display:flex;animation:ubup .22s ease-out}
+@keyframes ubup{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+#undoBar button{font-weight:900;font-size:14.5px;color:#fff;background:linear-gradient(180deg,#8d9bff,#6a7bf0);border:0;border-radius:999px;padding:9px 18px;cursor:pointer;box-shadow:0 4px 14px rgba(123,140,255,.45)}
 table.st{width:100%;border-collapse:collapse;font-size:13.5px}
 table.st td{padding:9px 6px;border-top:1px solid var(--line);vertical-align:middle}
 table.st .sw{width:12px;height:12px;border-radius:50%;display:inline-block}
@@ -1915,12 +1916,26 @@ function unhidePost(id){
   delete overrides[id];
   pushSync({del:[id]}); store.set('overrides', overrides); rebuild(false, true);
 }
-let undoT = 0;
+let undoT = 0; const undoStack = [];
+function undoRender(){
+  const b = document.getElementById('undoBar'); if(!b) return;
+  const n = undoStack.filter(k=>overrides[k] && overrides[k].hide).length;
+  if(!n){ b.classList.remove('on'); return; }
+  b.querySelector('span').textContent = n>1 ? `숨겼어요 · 되돌릴 수 있는 것 ${n}개` : '숨겼어요';
+}
 function showUndo(id){
   let b = document.getElementById('undoBar');
-  if(!b){ b = document.createElement('div'); b.id = 'undoBar'; b.innerHTML = '<span>숨겼어요</span><button type="button">되돌리기</button>'; document.body.appendChild(b); }
-  b.querySelector('button').onclick = () => { clearTimeout(undoT); b.classList.remove('on'); unhidePost(id); };
-  b.classList.add('on'); clearTimeout(undoT); undoT = setTimeout(()=>b.classList.remove('on'), 10000);
+  if(!b){
+    b = document.createElement('div'); b.id = 'undoBar';
+    b.innerHTML = '<span></span><button type="button">↶ 되돌리기</button>';
+    document.body.appendChild(b);
+    b.querySelector('button').onclick = () => {
+      while(undoStack.length){ const k = undoStack.pop(); if(overrides[k] && overrides[k].hide){ unhidePost(k); break; } }
+      undoRender(); clearTimeout(undoT); undoT = setTimeout(()=>b.classList.remove('on'), 20000);
+    };
+  }
+  undoStack.push(id); while(undoStack.length > 10) undoStack.shift();
+  undoRender(); b.classList.add('on'); clearTimeout(undoT); undoT = setTimeout(()=>b.classList.remove('on'), 20000);
 }
 // 숨기기·날짜 수정 등 (어느 기기에서 해도 연동)
 function doAct(id, a, g){
@@ -2488,7 +2503,7 @@ setInterval(()=>updateSchCnt(true), 10*60*1000);
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') updateSchCnt(true); });
 
 /* 켜 두기만 해도 자동 갱신: 10분마다 새 수집 내용 반영 + 새 버전(디자인) 올라오면 알아서 다시 열기 */
-const BUILD = '2026-12-06a';
+const BUILD = '2026-12-06b';
 const idle = () => !loading && !['vw','sr','sch'].some(id=>$(id) && $(id).classList.contains('on'))
   && !/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'');
 async function autoTick(){
