@@ -333,6 +333,15 @@ main{max-width:1600px;margin:0 auto;padding:18px 16px 90px}
 .act .ig{color:#fff;background:linear-gradient(135deg,#f58529,#dd2a7b 55%,#8134af);border:0;font-weight:800}
 .act .ig.ytb{background:#e62117}
 .act .pri{color:#fff;background:var(--acc);border-color:var(--acc);font-weight:800}
+.hid{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.hid img,.hid .hn{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none;background:var(--chip)}
+.hid .hb{flex:1;min-width:0;font-size:13px;color:var(--sub)}
+.hid .hb b{display:block;color:var(--ink);font-size:13.5px}
+.hid .hb span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hid button{flex:none;font-weight:800;color:#fff;background:var(--acc);border:1px solid var(--acc);border-radius:10px;padding:7px 12px;cursor:pointer}
+#undoBar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:90;display:none;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:14px;background:#2a2f3f;color:#e9ecf5;border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.55);font-size:14px;font-weight:700}
+#undoBar.on{display:flex}
+#undoBar button{font-weight:900;color:#fff;background:var(--acc);border:0;border-radius:9px;padding:7px 13px;cursor:pointer}
 table.st{width:100%;border-collapse:collapse;font-size:13.5px}
 table.st td{padding:9px 6px;border-top:1px solid var(--line);vertical-align:middle}
 table.st .sw{width:12px;height:12px;border-radius:50%;display:inline-block}
@@ -1900,6 +1909,19 @@ function regPaint(){
 function closeRegs(){ $('rdlg').classList.remove('on'); rEdit = null; }
 // 방문일만 들어간 게시물(방송 날짜 없음) → '사실 그날 방송'으로 바꾸는 버튼
 const v2dBtn = e => { const o = e.post && overrides[e.post.id]; return o && o.visit && !o.link && !o.guest && !o.reg && (!bcDates(o, e.post.id).length || bcDates(o, e.post.id).includes(o.visit.d)) ? `<button data-a="v2d" class="adm ubtn" title="방문일로 잘못 넣었을 때: 그날을 방송 날짜로 바꿔요">📅 이날 방송으로 바꾸기</button>` : ''; };
+// 숨긴 게시물 복구 (숨기기는 {hide:true}만 남기므로 지우면 원래대로 돌아와요)
+function unhidePost(id){
+  const o = overrides[id]; if(!o || !o.hide) return;
+  delete overrides[id];
+  pushSync({del:[id]}); store.set('overrides', overrides); rebuild(false, true);
+}
+let undoT = 0;
+function showUndo(id){
+  let b = document.getElementById('undoBar');
+  if(!b){ b = document.createElement('div'); b.id = 'undoBar'; b.innerHTML = '<span>숨겼어요</span><button type="button">되돌리기</button>'; document.body.appendChild(b); }
+  b.querySelector('button').onclick = () => { clearTimeout(undoT); b.classList.remove('on'); unhidePost(id); };
+  b.classList.add('on'); clearTimeout(undoT); undoT = setTimeout(()=>b.classList.remove('on'), 10000);
+}
 // 숨기기·날짜 수정 등 (어느 기기에서 해도 연동)
 function doAct(id, a, g){
   const now = Date.now();
@@ -1953,6 +1975,7 @@ function doAct(id, a, g){
   }
   pushSync(overrides[id] ? {set:{[id]:overrides[id]}, ...(a==='hide'?{unkeep:[id]}:{})} : {del:[id]});
   store.set('overrides', overrides); rebuild(false, true);
+  if(a==='hide') showUndo(id);
   return true;
 }
 
@@ -2465,7 +2488,7 @@ setInterval(()=>updateSchCnt(true), 10*60*1000);
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') updateSchCnt(true); });
 
 /* 켜 두기만 해도 자동 갱신: 10분마다 새 수집 내용 반영 + 새 버전(디자인) 올라오면 알아서 다시 열기 */
-const BUILD = '2026-12-01b';
+const BUILD = '2026-12-06a';
 const idle = () => !loading && !['vw','sr','sch'].some(id=>$(id) && $(id).classList.contains('on'))
   && !/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'');
 async function autoTick(){
@@ -2691,6 +2714,18 @@ $('add').onclick = () => {
   selDay = diffDays(d, today())<=DAYS_AHEAD ? d : 'unknown';
   rebuild(false, true);
 };
+function hiddenHTML(){
+  const hs = Object.entries(overrides).filter(([k,v])=>v && v.hide && !v.guest && !v.link && !v.reg).sort((a,b)=>(b[1].t||0)-(a[1].t||0)).slice(0,60);
+  const find = id => { for(const p of progs){ const q = p.posts.find(x=>x.id===id || x._oid===id); if(q) return {p, q}; } return null; };
+  const rows = hs.map(([k,v])=>{
+    const f = find(k), sl = f ? slidesOf(f.q) : [], img = sl[0] && sl[0].url;
+    const cap = f ? (f.q.caption||'').replace(/\s+/g,' ').slice(0,70) : '(지금은 목록에 없는 게시물)';
+    const when = v.t ? new Date(v.t) : null;
+    const hw = when ? `${when.getMonth()+1}/${when.getDate()} 숨김` : '';
+    return `<div class="hid">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<div class="hn"></div>'}<div class="hb"><b>${esc(f?f.p.name:'게시물')}</b><span>${esc(cap)}</span><span>${f?tsYmd(f.q.timestamp)+' 게시 · ':''}${hw}</span></div><button type="button" class="hrs" data-k="${esc(k)}">복구</button></div>`;
+  }).join('');
+  return `<h3 style="margin-top:18px">숨긴 게시물 ${hs.length?`(${hs.length})`:''}</h3>` + (hs.length ? `<p>실수로 숨겼다면 복구를 눌러요. 달력의 원래 자리로 돌아와요.</p><div style="margin-top:6px">${rows}</div>` : '<p>숨긴 게시물이 없어요.</p>');
+}
 $('info').onclick = () => {
   $('when').textContent = '프로그램 상태'; $('jump').innerHTML='';
   const rows = progs.map(p=>{
@@ -2706,6 +2741,7 @@ $('info').onclick = () => {
   }).join('');
   $('main').innerHTML = `<div class="side" style="border-left-color:var(--acc)"><h3>프로그램 상태</h3>
     <table class="st">${rows}</table>
+    ${hiddenHTML()}
     <h3 style="margin-top:18px">프로그램 추가</h3>
     <p>SBS 홈페이지에서 프로그램 화면을 열고 주소를 붙여넣으세요. (예: programs.sbs.co.kr/radio/<b>cultwoshow</b>/main) 인스타 계정은 있으면 적어주세요.</p>
     <div class="act" style="margin-top:8px">
@@ -2730,6 +2766,7 @@ $('info').onclick = () => {
     }
     $('info').onclick();
   };
+  $('main').querySelectorAll('.hrs').forEach(b=>b.onclick=()=>{ unhidePost(b.dataset.k); $('info').onclick(); });
   $('back').onclick=render;
   if($('histgo')) $('histgo').onclick = startHistCrawl;
   if($('schedgo')) $('schedgo').onclick = startSchedCrawl;
