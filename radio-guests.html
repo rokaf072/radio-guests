@@ -338,6 +338,7 @@ main{max-width:1600px;margin:0 auto;padding:18px 16px 90px}
 .hid .hb{flex:1;min-width:0;font-size:13px;color:var(--sub)}
 .hid .hb b{display:block;color:var(--ink);font-size:13.5px}
 .hid .hb span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hid button.hpm,button.hpm{font-weight:800;color:#ff9aa8;background:transparent;border:1px solid color-mix(in srgb,var(--hot) 55%,transparent);border-radius:10px;padding:7px 10px;cursor:pointer}
 .hid button{flex:none;font-weight:800;color:#fff;background:var(--acc);border:1px solid var(--acc);border-radius:10px;padding:7px 12px;cursor:pointer}
 #undoBar{position:fixed;right:18px;bottom:190px;z-index:90;display:none;align-items:center;gap:12px;padding:9px 10px 9px 16px;border-radius:999px;background:linear-gradient(180deg,#323850,#232838);color:#e9ecf5;border:1px solid color-mix(in srgb,var(--acc) 55%,transparent);box-shadow:0 14px 40px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.06) inset,0 0 22px color-mix(in srgb,var(--acc) 35%,transparent);font-size:13.5px;font-weight:800;white-space:nowrap;max-width:calc(100vw - 36px)}
 #undoBar.on{display:flex;animation:ubup .22s ease-out}
@@ -1911,15 +1912,20 @@ function closeRegs(){ $('rdlg').classList.remove('on'); rEdit = null; }
 // 방문일만 들어간 게시물(방송 날짜 없음) → '사실 그날 방송'으로 바꾸는 버튼
 const v2dBtn = e => { const o = e.post && overrides[e.post.id]; return o && o.visit && !o.link && !o.guest && !o.reg && (!bcDates(o, e.post.id).length || bcDates(o, e.post.id).includes(o.visit.d)) ? `<button data-a="v2d" class="adm ubtn" title="방문일로 잘못 넣었을 때: 그날을 방송 날짜로 바꿔요">📅 이날 방송으로 바꾸기</button>` : ''; };
 // 숨긴 게시물 복구 (숨기기는 {hide:true}만 남기므로 지우면 원래대로 돌아와요)
+function permHide(ids){
+  const set = {}, now = Date.now();
+  ids.forEach(k=>{ const o = overrides[k]; if(o && o.hide){ overrides[k] = {...o, perm:1, t:o.t||now}; set[k] = overrides[k]; } });
+  if(Object.keys(set).length){ pushSync({set}); store.set('overrides', overrides); }
+}
 function unhidePost(id){
-  const o = overrides[id]; if(!o || !o.hide) return;
+  const o = overrides[id]; if(!o || !o.hide || o.perm) return;
   delete overrides[id];
   pushSync({del:[id]}); store.set('overrides', overrides); rebuild(false, true);
 }
 let undoT = 0; const undoStack = [];
 function undoRender(){
   const b = document.getElementById('undoBar'); if(!b) return;
-  const n = undoStack.filter(k=>overrides[k] && overrides[k].hide).length;
+  const n = undoStack.filter(k=>overrides[k] && overrides[k].hide && !overrides[k].perm).length;
   if(!n){ b.classList.remove('on'); return; }
   b.querySelector('span').textContent = n>1 ? `숨겼어요 · 되돌릴 수 있는 것 ${n}개` : '숨겼어요';
 }
@@ -1930,7 +1936,7 @@ function showUndo(id){
     b.innerHTML = '<span></span><button type="button">↶ 되돌리기</button>';
     document.body.appendChild(b);
     b.querySelector('button').onclick = () => {
-      while(undoStack.length){ const k = undoStack.pop(); if(overrides[k] && overrides[k].hide){ unhidePost(k); break; } }
+      while(undoStack.length){ const k = undoStack.pop(); if(overrides[k] && overrides[k].hide && !overrides[k].perm){ unhidePost(k); break; } }
       undoRender(); clearTimeout(undoT); undoT = setTimeout(()=>b.classList.remove('on'), 20000);
     };
   }
@@ -2503,7 +2509,7 @@ setInterval(()=>updateSchCnt(true), 10*60*1000);
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') updateSchCnt(true); });
 
 /* 켜 두기만 해도 자동 갱신: 10분마다 새 수집 내용 반영 + 새 버전(디자인) 올라오면 알아서 다시 열기 */
-const BUILD = '2026-12-06c';
+const BUILD = '2026-12-06e';
 const idle = () => !loading && !['vw','sr','sch'].some(id=>$(id) && $(id).classList.contains('on'))
   && !/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'');
 async function autoTick(){
@@ -2730,16 +2736,16 @@ $('add').onclick = () => {
   rebuild(false, true);
 };
 function hiddenHTML(){
-  const hs = Object.entries(overrides).filter(([k,v])=>v && v.hide && !v.guest && !v.link && !v.reg).sort((a,b)=>(b[1].t||0)-(a[1].t||0)).slice(0,60);
+  const hs = Object.entries(overrides).filter(([k,v])=>v && v.hide && !v.guest && !v.link && !v.reg && !v.perm && Date.now()-(v.t||0) < 864e5).sort((a,b)=>(b[1].t||0)-(a[1].t||0)).slice(0,10);
   const find = id => { for(const p of progs){ const q = p.posts.find(x=>x.id===id || x._oid===id); if(q) return {p, q}; } return null; };
   const rows = hs.map(([k,v])=>{
     const f = find(k), sl = f ? slidesOf(f.q) : [], img = sl[0] && sl[0].url;
     const cap = f ? (f.q.caption||'').replace(/\s+/g,' ').slice(0,70) : '(지금은 목록에 없는 게시물)';
     const when = v.t ? new Date(v.t) : null;
     const hw = when ? `${when.getMonth()+1}/${when.getDate()} 숨김` : '';
-    return `<div class="hid">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<div class="hn"></div>'}<div class="hb"><b>${esc(f?f.p.name:'게시물')}</b><span>${esc(cap)}</span><span>${f?tsYmd(f.q.timestamp)+' 게시 · ':''}${hw}</span></div><button type="button" class="hrs" data-k="${esc(k)}">복구</button></div>`;
+    return `<div class="hid">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<div class="hn"></div>'}<div class="hb"><b>${esc(f?f.p.name:'게시물')}</b><span>${esc(cap)}</span><span>${f?tsYmd(f.q.timestamp)+' 게시 · ':''}${hw}</span></div><button type="button" class="hrs" data-k="${esc(k)}">복구</button><button type="button" class="hpm" data-k="${esc(k)}">영구삭제</button></div>`;
   }).join('');
-  return `<h3 style="margin-top:18px">숨긴 게시물 ${hs.length?`(${hs.length})`:''}</h3>` + (hs.length ? `<p>실수로 숨겼다면 복구를 눌러요. 달력의 원래 자리로 돌아와요.</p><div style="margin-top:6px">${rows}</div>` : '<p>숨긴 게시물이 없어요.</p>');
+  return `<h3 style="margin-top:18px">숨긴 게시물 ${hs.length?`(${hs.length})`:''}</h3>` + (hs.length ? `<p>실수로 숨겼다면 복구를 눌러요. 최근 10개, 숨긴 지 하루가 지나면 이 목록에서 사라지고 완전히 숨김 처리돼요.</p><div style="margin-top:6px">${rows}</div><div class="act" style="margin-top:8px"><button type="button" id="hpmAll" class="hpm" style="padding:7px 12px">목록 전체 영구삭제</button></div>` : '<p>최근 하루 안에 숨긴 게시물이 없어요.</p>');
 }
 $('info').onclick = () => {
   $('when').textContent = '프로그램 상태'; $('jump').innerHTML='';
@@ -2782,6 +2788,8 @@ $('info').onclick = () => {
     $('info').onclick();
   };
   $('main').querySelectorAll('.hrs').forEach(b=>b.onclick=()=>{ unhidePost(b.dataset.k); $('info').onclick(); });
+  $('main').querySelectorAll('.hid .hpm').forEach(b=>b.onclick=()=>{ if(!confirm('영구삭제할까요?\n이 게시물은 계속 숨겨지고, 복구 목록에서도 사라져요. (되돌릴 수 없어요)')) return; permHide([b.dataset.k]); $('info').onclick(); });
+  if($('hpmAll')) $('hpmAll').onclick=()=>{ const ks=[...$('main').querySelectorAll('.hid .hpm')].map(b=>b.dataset.k); if(!ks.length || !confirm(`목록의 ${ks.length}개를 모두 영구삭제할까요?\n계속 숨겨지고, 복구 목록에서도 사라져요. (되돌릴 수 없어요)`)) return; permHide(ks); $('info').onclick(); };
   $('back').onclick=render;
   if($('histgo')) $('histgo').onclick = startHistCrawl;
   if($('schedgo')) $('schedgo').onclick = startSchedCrawl;
